@@ -4,7 +4,7 @@ A mobile-first business ledger for three partners. It tracks daily collections, 
 
 The dashboard includes dedicated Overview, Transactions, Expenses, and Accounts sections. Expenses are categorized as **Purchase / Stock** for goods and ingredients tied to sales, or **Investment / Asset** for durable equipment, furniture, and setup costs. Existing expenses can be reclassified directly from the Expenses section.
 
-## Vendor credit
+## Vendor credit system
 
 - Add suppliers with optional phone and notes.
 - Attach a vendor to any expense, or mark the expense as a credit purchase.
