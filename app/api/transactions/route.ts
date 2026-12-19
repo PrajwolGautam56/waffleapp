@@ -31,8 +31,8 @@ export async function POST(request: Request) {
     if (transaction.type === "expense" && transaction.creditPurchase && !transaction.vendorId) {
       return NextResponse.json({ error: "A vendor is required for a credit purchase" }, { status: 400 });
     }
-    if (transaction.type === "expense" && transaction.expenseCategory && !["purchase", "investment"].includes(transaction.expenseCategory)) {
-      return NextResponse.json({ error: "Expense category must be purchase or investment" }, { status: 400 });
+    if (transaction.type === "expense" && transaction.expenseCategory && !["purchase", "investment", "personal"].includes(transaction.expenseCategory)) {
+      return NextResponse.json({ error: "Expense category must be purchase, investment or personal" }, { status: 400 });
     }
     if (transaction.type === "vendor_payment") {
       if (!transaction.vendorId || !transaction.sourceAccountId) return NextResponse.json({ error: "Vendor and payment account are required" }, { status: 400 });
@@ -77,7 +77,7 @@ export async function PATCH(request: Request) {
   if (!session) return NextResponse.json({ error: "Authentication required" }, { status: 401 });
   try {
     const body = await request.json();
-    if (!body.id || !["purchase", "investment"].includes(body.expenseCategory)) {
+    if (!body.id || !["purchase", "investment", "personal"].includes(body.expenseCategory)) {
       return NextResponse.json({ error: "Transaction and valid expense category are required" }, { status: 400 });
     }
     const db = await getDatabase();

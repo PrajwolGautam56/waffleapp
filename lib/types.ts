@@ -24,7 +24,7 @@ export type Vendor = {
 };
 
 export type TransactionType = "collection" | "expense" | "capital" | "transfer" | "vendor_payment";
-export type ExpenseCategory = "purchase" | "investment";
+export type ExpenseCategory = "purchase" | "investment" | "personal";
 
 export type LedgerTransaction = {
   id: string;
