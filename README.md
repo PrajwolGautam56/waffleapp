@@ -2,6 +2,8 @@
 
 A mobile-first business ledger for three partners. It tracks daily collections, personal and counter expenses, partner capital, transfers, cash held by each person, bank/digital-wallet balances, vendor credit, and bill photos.
 
+The dashboard includes dedicated Overview, Transactions, Expenses, and Accounts sections. Expenses are categorized as **Purchase / Stock** for goods and ingredients tied to sales, or **Investment / Asset** for durable equipment, furniture, and setup costs. Existing expenses can be reclassified directly from the Expenses section.
+
 ## Vendor credit
 
 - Add suppliers with optional phone and notes.
