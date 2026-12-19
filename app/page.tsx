@@ -52,6 +52,7 @@ export default function Dashboard() {
   const [expenseFilter, setExpenseFilter] = useState<"all" | ExpenseCategory>("all");
   const [search, setSearch] = useState("");
   const [period, setPeriod] = useState<"today" | "month" | "all">("today");
+  const [netPeriod, setNetPeriod] = useState<"today" | "month" | "all">("month");
   const [authLoading, setAuthLoading] = useState(true);
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [configurationError, setConfigurationError] = useState(false);
@@ -115,7 +116,9 @@ export default function Dashboard() {
   const totalHeld = accounts.reduce((sum, account) => sum + balanceOf(account.id), 0);
   const todayCollection = transactions.filter((t) => t.type === "collection" && t.date === today()).reduce((sum, t) => sum + t.amount, 0);
   const todayExpense = transactions.filter((t) => t.type === "expense" && t.date === today()).reduce((sum, t) => sum + t.amount, 0);
-  const monthNet = transactions.filter((t) => t.date.slice(0, 7) === today().slice(0, 7)).reduce((sum, t) => sum + (t.type === "collection" || t.type === "capital" ? t.amount : t.type === "expense" ? -t.amount : 0), 0);
+  const netTransactions = transactions.filter((transaction) => netPeriod === "all" || (netPeriod === "today" ? transaction.date === today() : transaction.date.slice(0, 7) === today().slice(0, 7)));
+  const filteredNet = netTransactions.reduce((sum, transaction) => sum + (transaction.type === "collection" ? transaction.amount : transaction.type === "expense" ? -transaction.amount : 0), 0);
+  const netPeriodLabel = netPeriod === "today" ? "Net today" : netPeriod === "month" ? "Net this month" : "Net all time";
   const expenseTransactions = transactions.filter((transaction) => transaction.type === "expense");
   const totalExpense = expenseTransactions.reduce((sum, transaction) => sum + transaction.amount, 0);
   const purchaseExpense = expenseTransactions.filter((transaction) => expenseCategoryOf(transaction) === "purchase").reduce((sum, transaction) => sum + transaction.amount, 0);
@@ -207,7 +210,7 @@ export default function Dashboard() {
         <section className="metrics-grid">
           <Metric icon={<Banknote />} tone="green" label="Today's collection" value={money(todayCollection)} note={`${transactions.filter(t => t.type === "collection" && t.date === today()).length} entries`} />
           <Metric icon={<ReceiptText />} tone="terracotta" label="Today's expenses" value={money(todayExpense)} note={`${transactions.filter(t => t.type === "expense" && t.date === today()).length} entries`} />
-          <Metric icon={<CalendarDays />} tone="blue" label="Net this month" value={money(monthNet)} note="Collections less expenses" />
+          <Metric icon={<CalendarDays />} tone="blue" label={netPeriodLabel} value={money(filteredNet)} note="Collections less expenses" action={<select className="metric-filter" aria-label="Net period" value={netPeriod} onChange={(event) => setNetPeriod(event.target.value as typeof netPeriod)}><option value="today">Today</option><option value="month">This month</option><option value="all">All time</option></select>} />
         </section>
 
         <section className="content-grid">
@@ -277,8 +280,8 @@ export default function Dashboard() {
   );
 }
 
-function Metric({ icon, tone, label, value, note }: { icon: React.ReactNode; tone: string; label: string; value: string; note: string }) {
-  return <div className="metric-card"><span className={`metric-icon ${tone}`}>{icon}</span><div><p>{label}</p><strong>{value}</strong><span>{note}</span></div></div>;
+function Metric({ icon, tone, label, value, note, action }: { icon: React.ReactNode; tone: string; label: string; value: string; note: string; action?: React.ReactNode }) {
+  return <div className="metric-card"><span className={`metric-icon ${tone}`}>{icon}</span><div><p>{label}</p><strong>{value}</strong><span className="metric-note">{note}</span>{action}</div></div>;
 }
 
 function AccountRow({ account, balance }: { account: MoneyAccount; balance: number }) {
