@@ -3,10 +3,10 @@ import { getSession, isCloudConfigured } from "@/lib/auth";
 import { getDatabase } from "@/lib/mongodb";
 
 export async function GET() {
-  if (!isCloudConfigured()) return Response.json({ configured: false, accounts: [] });
+  if (!isCloudConfigured()) return Response.json({ error: "Server configuration is incomplete" }, { status: 503 });
   if (!(await getSession())) return Response.json({ error: "Authentication required" }, { status: 401 });
   const accounts = await (await getDatabase()).collection("accounts").find({}).sort({ createdAt: 1 }).toArray();
-  return Response.json({ configured: true, accounts: accounts.map(({ _id, ...account }) => ({ ...account, _id: _id.toString() })) });
+  return Response.json({ accounts: accounts.map(({ _id, ...account }) => ({ ...account, _id: _id.toString() })) });
 }
 
 export async function POST(request: Request) {

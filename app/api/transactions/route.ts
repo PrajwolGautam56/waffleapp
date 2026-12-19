@@ -3,12 +3,12 @@ import { getDatabase } from "@/lib/mongodb";
 import { getSession, isCloudConfigured } from "@/lib/auth";
 
 export async function GET() {
-  if (!isCloudConfigured()) return NextResponse.json({ configured: false, transactions: [] });
+  if (!isCloudConfigured()) return NextResponse.json({ error: "Server configuration is incomplete" }, { status: 503 });
   if (!(await getSession())) return NextResponse.json({ error: "Authentication required" }, { status: 401 });
   try {
     const db = await getDatabase();
     const transactions = await db.collection("transactions").find({}).sort({ date: -1, createdAt: -1 }).limit(500).toArray();
-    return NextResponse.json({ configured: true, transactions });
+    return NextResponse.json({ transactions });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Database error" }, { status: 500 });
   }

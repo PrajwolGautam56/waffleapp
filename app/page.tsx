@@ -6,7 +6,6 @@ import {
   ChevronDown, CircleDollarSign, CreditCard, LayoutDashboard, Plus, ReceiptText,
   Search, Settings2, Smartphone, Store, UserRound, WalletCards, X
 } from "lucide-react";
-import { initialAccounts, initialTransactions, partners } from "@/lib/demo-data";
 import type { AccountType, LedgerTransaction, MoneyAccount, Partner, TransactionType } from "@/lib/types";
 
 type AuthUser = { id: string; name: string; email: string; role: "admin" | "partner"; partnerId: string };
@@ -38,56 +37,42 @@ const iconFor = (type: TransactionType) => {
 };
 
 export default function Dashboard() {
-  const [accounts, setAccounts] = useState<MoneyAccount[]>(initialAccounts);
-  const [transactions, setTransactions] = useState<LedgerTransaction[]>(initialTransactions);
-  const [partnerList, setPartnerList] = useState<Partner[]>(partners);
-  const [activePartner, setActivePartner] = useState(partners[0].id);
+  const [accounts, setAccounts] = useState<MoneyAccount[]>([]);
+  const [transactions, setTransactions] = useState<LedgerTransaction[]>([]);
+  const [partnerList, setPartnerList] = useState<Partner[]>([]);
+  const [activePartner, setActivePartner] = useState("");
   const [modal, setModal] = useState<TransactionType | "account" | "partners" | null>(null);
   const [search, setSearch] = useState("");
   const [period, setPeriod] = useState<"today" | "month" | "all">("today");
-  const [ready, setReady] = useState(false);
   const [authLoading, setAuthLoading] = useState(true);
-  const [cloudMode, setCloudMode] = useState(false);
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [configurationError, setConfigurationError] = useState(false);
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
     async function initialize() {
       try {
         const auth = await fetch("/api/auth/me", { cache: "no-store" }).then((response) => response.json());
-        setCloudMode(Boolean(auth.configured));
-        if (auth.configured) {
-          if (auth.user) {
-            setAuthUser(auth.user);
-            setActivePartner(auth.user.partnerId);
-            const [accountData, transactionData, userData] = await Promise.all([
-              fetch("/api/accounts", { cache: "no-store" }).then((response) => response.json()),
-              fetch("/api/transactions", { cache: "no-store" }).then((response) => response.json()),
-              fetch("/api/users", { cache: "no-store" }).then((response) => response.json()),
-            ]);
-            if (Array.isArray(accountData.accounts)) setAccounts(accountData.accounts);
-            if (Array.isArray(transactionData.transactions)) setTransactions(transactionData.transactions);
-            if (Array.isArray(userData.users)) setPartnerList(toPartners(userData.users));
-          }
-        } else {
-          const savedAccounts = localStorage.getItem("twp-accounts-v1");
-          const savedTransactions = localStorage.getItem("twp-transactions-v1");
-          if (savedAccounts) setAccounts(JSON.parse(savedAccounts));
-          if (savedTransactions) setTransactions(JSON.parse(savedTransactions));
-        }
+        if (!auth.configured) { setConfigurationError(true); return; }
+        if (!auth.user) return;
+        setAuthUser(auth.user);
+        setActivePartner(auth.user.partnerId);
+        const [accountData, transactionData, userData] = await Promise.all([
+          fetch("/api/accounts", { cache: "no-store" }).then((response) => response.json()),
+          fetch("/api/transactions", { cache: "no-store" }).then((response) => response.json()),
+          fetch("/api/users", { cache: "no-store" }).then((response) => response.json()),
+        ]);
+        if (Array.isArray(accountData.accounts)) setAccounts(accountData.accounts);
+        if (Array.isArray(transactionData.transactions)) setTransactions(transactionData.transactions);
+        if (Array.isArray(userData.users)) setPartnerList(toPartners(userData.users));
+      } catch {
+        setConfigurationError(true);
       } finally {
-        setReady(true);
         setAuthLoading(false);
       }
     }
     initialize();
   }, []);
-
-  useEffect(() => {
-    if (!ready || cloudMode) return;
-    localStorage.setItem("twp-accounts-v1", JSON.stringify(accounts));
-    localStorage.setItem("twp-transactions-v1", JSON.stringify(transactions));
-  }, [accounts, transactions, ready, cloudMode]);
 
   const balanceOf = (id: string) => {
     const account = accounts.find((item) => item.id === id);
@@ -115,21 +100,17 @@ export default function Dashboard() {
   const dateLabel = new Intl.DateTimeFormat("en-NP", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Kathmandu" }).format(new Date());
 
   async function addTransaction(transaction: LedgerTransaction) {
-    if (cloudMode) {
-      const response = await fetch("/api/transactions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(transaction) });
-      if (!response.ok) { setNotice((await response.json()).error || "Could not save transaction"); return; }
-      transaction = await response.json();
-    }
+    const response = await fetch("/api/transactions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(transaction) });
+    if (!response.ok) { setNotice((await response.json()).error || "Could not save transaction"); return; }
+    transaction = await response.json();
     setTransactions((items) => [transaction, ...items]);
     setModal(null);
   }
 
   async function addAccount(account: MoneyAccount) {
-    if (cloudMode) {
-      const response = await fetch("/api/accounts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(account) });
-      if (!response.ok) { setNotice((await response.json()).error || "Could not add account"); return; }
-      account = await response.json();
-    }
+    const response = await fetch("/api/accounts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(account) });
+    if (!response.ok) { setNotice((await response.json()).error || "Could not add account"); return; }
+    account = await response.json();
     setAccounts((items) => [...items, account]);
     setModal(null);
   }
@@ -146,7 +127,8 @@ export default function Dashboard() {
   }
 
   if (authLoading) return <div className="auth-page"><div className="auth-loading"><span>W</span><p>Opening your money desk…</p></div></div>;
-  if (cloudMode && !authUser) return <AuthScreen onLogin={(user) => { setAuthUser(user); window.location.reload(); }} />;
+  if (configurationError) return <ConfigurationError />;
+  if (!authUser) return <AuthScreen onLogin={(user) => { setAuthUser(user); window.location.reload(); }} />;
 
   return (
     <main className="app-shell">
@@ -158,7 +140,7 @@ export default function Dashboard() {
           <button className="nav-item"><WalletCards size={19} /> Accounts</button>
           <button className="nav-item" onClick={() => setModal("partners")}><Settings2 size={19} /> Settings</button>
         </nav>
-        <div className="sidebar-note"><Store size={20} /><div><strong>Shop ledger</strong><span>{cloudMode ? "MongoDB connected" : "Local demo mode"}</span></div></div>
+        <div className="sidebar-note"><Store size={20} /><div><strong>Shop ledger</strong><span>MongoDB connected</span></div></div>
       </aside>
 
       <section className="workspace">
@@ -346,6 +328,10 @@ function AuthScreen({ onLogin }: { onLogin: (user: AuthUser) => void }) {
     {error && <p className="form-message error">{error}</p>}{message && <p className="form-message success">{message}</p>}
     <button className="primary auth-submit" disabled={busy}>{busy ? "Please wait…" : mode === "login" ? "Sign in" : mode === "forgot" ? "Send reset link" : "Update password"}</button>
   </form><div className="auth-links">{mode === "login" ? <button onClick={() => { setMode("forgot"); setError(""); }}>Forgot password?</button> : <button onClick={() => { setMode("login"); setError(""); }}>Back to sign in</button>}</div></section><aside className="auth-art"><div><p>THE WAFFLE POINT</p><h2>Every rupee,<br />clearly accounted for.</h2><span>Collections · Expenses · Partner wallets</span></div></aside></main>;
+}
+
+function ConfigurationError() {
+  return <main className="auth-page"><section className="auth-card"><div className="auth-brand"><span>W</span><div><h1>The Waffle Point</h1><p>Partner money desk</p></div></div><div className="auth-copy"><p className="eyebrow">Secure setup required</p><h2>App configuration incomplete</h2><p>The dashboard stays locked until MongoDB and authentication environment variables are configured on the server.</p></div><div className="configuration-list"><span>MONGODB_URI</span><span>MONGODB_DB</span><span>AUTH_SECRET</span><span>RESEND_API_KEY</span><span>CLOUDINARY credentials</span></div></section><aside className="auth-art"><div><p>THE WAFFLE POINT</p><h2>Private by default.<br />Business-ready.</h2><span>No demo data · No unauthenticated access</span></div></aside></main>;
 }
 
 function PartnerModal({ user, partners: partnerItems, onRefresh, onLogout, onClose }: { user: AuthUser | null; partners: Partner[]; onRefresh: () => Promise<void>; onLogout: () => Promise<void>; onClose: () => void }) {

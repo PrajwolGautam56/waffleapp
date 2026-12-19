@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:3000`. Without cloud credentials the dashboard uses browser storage. With MongoDB and `AUTH_SECRET` configured, the app automatically requires a secure partner login and stores business data in MongoDB.
+Open `http://localhost:3000`. The application is production-only: MongoDB and `AUTH_SECRET` are required, every dashboard request requires authentication, and there is no demo or browser-storage fallback.
 
 ## Connect MongoDB and Cloudinary
 
@@ -31,7 +31,6 @@ Never expose `CLOUDINARY_API_SECRET` or the full MongoDB URI in browser code.
 
 ## Production checklist
 
-- Replace the demo partner names with the real three names.
 - Add audit logs and transaction editing/reversal rules.
 - Create a MongoDB Atlas backup policy.
 - Deploy to Vercel and configure the same environment variables there.
