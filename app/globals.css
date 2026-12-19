@@ -134,7 +134,10 @@ h2, h3 { font-family: "Fraunces", serif; }
 .transaction-copy { min-width: 0; display: grid; gap: 3px; }
 .transaction-copy strong { font-size: .89rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }.transaction-copy span { color: var(--muted); font-size: .74rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .category-select { width: max-content; max-width: 100%; margin-top: 5px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--green-dark); padding: 5px 28px 5px 8px; font-size: .74rem; font-weight: 700; }
+.transaction-actions { display: flex; align-items: center; gap: 12px; }
 .transaction-amount { display: grid; text-align: right; gap: 3px; }.transaction-amount b { font-size: .9rem; }.transaction-amount span { color: var(--muted); font-size: .72rem; }.positive { color: var(--green); }.negative { color: var(--terracotta); }
+.edit-entry-button { min-height: 34px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 9px; padding: 0 10px; background: #fff; color: var(--green-dark); font-weight: 700; font-size: .76rem; }
+.edit-entry-button:hover { background: var(--green-soft); border-color: #cad8c9; }
 .empty-state { text-align: center; padding: 40px; color: var(--muted); }
 .mobile-nav { display: none; }
 
@@ -190,6 +193,9 @@ h2, h3 { font-family: "Fraunces", serif; }
 @media (max-width: 720px) {
   body { padding-bottom: 75px; }
   .app-shell { display: block; }.sidebar, .topbar, .desktop-section-tabs { display: none; }
+  .transaction-actions { gap: 7px; }
+  .edit-entry-button { width: 34px; padding: 0; justify-content: center; }
+  .edit-entry-button span { display: none; }
   .workspace { width: 100%; margin: 0; padding: 0 16px 28px; }
   .mobile-brand { display: flex; align-items: center; justify-content: space-between; height: 78px; }.mobile-brand .brand-mark strong { color: var(--ink); }.mobile-brand .brand-mark small { color: var(--muted); }
   .hero-row { padding: 20px 0 22px; display: grid; gap: 22px; }.hero-row h2 { font-size: 2.55rem; }
