@@ -19,11 +19,30 @@ export async function POST(request: Request) {
   if (!session) return NextResponse.json({ error: "Authentication required" }, { status: 401 });
   try {
     const transaction = await request.json();
-    const allowedTypes = ["collection", "expense", "capital", "transfer"];
+    const allowedTypes = ["collection", "expense", "capital", "transfer", "vendor_payment"];
     if (!Number.isFinite(Number(transaction.amount)) || Number(transaction.amount) <= 0 || !allowedTypes.includes(transaction.type) || !/^\d{4}-\d{2}-\d{2}$/.test(String(transaction.date))) {
       return NextResponse.json({ error: "amount, type and date are required" }, { status: 400 });
     }
     const db = await getDatabase();
+    if (transaction.vendorId) {
+      const vendorExists = await db.collection("vendors").findOne({ id: String(transaction.vendorId) }, { projection: { _id: 1 } });
+      if (!vendorExists) return NextResponse.json({ error: "Vendor not found" }, { status: 404 });
+    }
+    if (transaction.type === "expense" && transaction.creditPurchase && !transaction.vendorId) {
+      return NextResponse.json({ error: "A vendor is required for a credit purchase" }, { status: 400 });
+    }
+    if (transaction.type === "vendor_payment") {
+      if (!transaction.vendorId || !transaction.sourceAccountId) return NextResponse.json({ error: "Vendor and payment account are required" }, { status: 400 });
+      const accountExists = await db.collection("accounts").findOne({ id: String(transaction.sourceAccountId) }, { projection: { _id: 1 } });
+      if (!accountExists) return NextResponse.json({ error: "Payment account not found" }, { status: 404 });
+      const [creditRows, paymentRows] = await Promise.all([
+        db.collection("transactions").aggregate([{ $match: { type: "expense", vendorId: transaction.vendorId, creditPurchase: true } }, { $group: { _id: null, total: { $sum: "$amount" } } }]).toArray(),
+        db.collection("transactions").aggregate([{ $match: { type: "vendor_payment", vendorId: transaction.vendorId } }, { $group: { _id: null, total: { $sum: "$amount" } } }]).toArray(),
+      ]);
+      const outstanding = Number(creditRows[0]?.total || 0) - Number(paymentRows[0]?.total || 0);
+      if (outstanding <= 0) return NextResponse.json({ error: "This vendor has no outstanding credit" }, { status: 400 });
+      if (Number(transaction.amount) > outstanding) return NextResponse.json({ error: `Payment exceeds vendor balance of NPR ${outstanding}` }, { status: 400 });
+    }
     const document = {
       id: String(transaction.id || crypto.randomUUID()),
       type: transaction.type,
@@ -35,6 +54,8 @@ export async function POST(request: Request) {
       destinationAccountId: transaction.destinationAccountId,
       expenseMode: transaction.expenseMode,
       paymentMode: transaction.paymentMode,
+      vendorId: transaction.vendorId,
+      creditPurchase: Boolean(transaction.creditPurchase),
       note: String(transaction.note || "").slice(0, 500),
       reference: String(transaction.reference || "").slice(0, 300),
       billUrl: transaction.billUrl,

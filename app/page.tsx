@@ -6,7 +6,7 @@ import {
   ChevronDown, CircleDollarSign, CreditCard, LayoutDashboard, Plus, ReceiptText,
   Search, Settings2, Smartphone, Store, UserRound, WalletCards, X
 } from "lucide-react";
-import type { AccountType, LedgerTransaction, MoneyAccount, Partner, TransactionType } from "@/lib/types";
+import type { AccountType, LedgerTransaction, MoneyAccount, Partner, TransactionType, Vendor } from "@/lib/types";
 
 type AuthUser = { id: string; name: string; email: string; role: "admin" | "partner"; partnerId: string };
 type CloudUser = AuthUser;
@@ -27,6 +27,7 @@ const transactionLabel: Record<TransactionType, string> = {
   expense: "Expense",
   capital: "Capital added",
   transfer: "Transfer",
+  vendor_payment: "Vendor payment",
 };
 
 const iconFor = (type: TransactionType) => {
@@ -40,8 +41,10 @@ export default function Dashboard() {
   const [accounts, setAccounts] = useState<MoneyAccount[]>([]);
   const [transactions, setTransactions] = useState<LedgerTransaction[]>([]);
   const [partnerList, setPartnerList] = useState<Partner[]>([]);
+  const [vendors, setVendors] = useState<Vendor[]>([]);
   const [activePartner, setActivePartner] = useState("");
-  const [modal, setModal] = useState<TransactionType | "account" | "partners" | null>(null);
+  const [modal, setModal] = useState<TransactionType | "account" | "partners" | "vendor" | null>(null);
+  const [selectedVendorId, setSelectedVendorId] = useState("");
   const [search, setSearch] = useState("");
   const [period, setPeriod] = useState<"today" | "month" | "all">("today");
   const [authLoading, setAuthLoading] = useState(true);
@@ -57,14 +60,16 @@ export default function Dashboard() {
         if (!auth.user) return;
         setAuthUser(auth.user);
         setActivePartner(auth.user.partnerId);
-        const [accountData, transactionData, userData] = await Promise.all([
+        const [accountData, transactionData, userData, vendorData] = await Promise.all([
           fetch("/api/accounts", { cache: "no-store" }).then((response) => response.json()),
           fetch("/api/transactions", { cache: "no-store" }).then((response) => response.json()),
           fetch("/api/users", { cache: "no-store" }).then((response) => response.json()),
+          fetch("/api/vendors", { cache: "no-store" }).then((response) => response.json()),
         ]);
         if (Array.isArray(accountData.accounts)) setAccounts(accountData.accounts);
         if (Array.isArray(transactionData.transactions)) setTransactions(transactionData.transactions);
         if (Array.isArray(userData.users)) setPartnerList(toPartners(userData.users));
+        if (Array.isArray(vendorData.vendors)) setVendors(vendorData.vendors);
       } catch {
         setConfigurationError(true);
       } finally {
@@ -83,15 +88,23 @@ export default function Dashboard() {
     }, account?.openingBalance || 0);
   };
 
+  const vendorOutstanding = (vendorId: string) => transactions.reduce((sum, item) => {
+    if (item.vendorId !== vendorId) return sum;
+    if (item.type === "expense" && item.creditPurchase) return sum + item.amount;
+    if (item.type === "vendor_payment") return sum - item.amount;
+    return sum;
+  }, 0);
+
   const filtered = useMemo(() => {
     const now = new Date();
     return transactions.filter((item) => {
       const itemDate = new Date(`${item.date}T00:00:00`);
       const periodMatch = period === "all" || (period === "today" ? item.date === today() : itemDate.getMonth() === now.getMonth() && itemDate.getFullYear() === now.getFullYear());
-      const query = `${item.note || ""} ${item.reference || ""} ${transactionLabel[item.type]}`.toLowerCase();
+      const vendorName = vendors.find((vendor) => vendor.id === item.vendorId)?.name || "";
+      const query = `${item.note || ""} ${item.reference || ""} ${transactionLabel[item.type]} ${vendorName}`.toLowerCase();
       return periodMatch && query.includes(search.toLowerCase());
     }).sort((a, b) => `${b.date}${b.createdAt}`.localeCompare(`${a.date}${a.createdAt}`));
-  }, [transactions, period, search]);
+  }, [transactions, period, search, vendors]);
 
   const totalHeld = accounts.reduce((sum, account) => sum + balanceOf(account.id), 0);
   const todayCollection = transactions.filter((t) => t.type === "collection" && t.date === today()).reduce((sum, t) => sum + t.amount, 0);
@@ -112,6 +125,14 @@ export default function Dashboard() {
     if (!response.ok) { setNotice((await response.json()).error || "Could not add account"); return; }
     account = await response.json();
     setAccounts((items) => [...items, account]);
+    setModal(null);
+  }
+
+  async function addVendor(vendor: Pick<Vendor, "name" | "phone" | "note">) {
+    const response = await fetch("/api/vendors", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(vendor) });
+    const data = await response.json();
+    if (!response.ok) { setNotice(data.error || "Could not add vendor"); return; }
+    setVendors((items) => [...items, data].sort((a, b) => a.name.localeCompare(b.name)));
     setModal(null);
   }
 
@@ -188,6 +209,17 @@ export default function Dashboard() {
               })}
             </div>
           </div>
+
+          <div className="panel vendor-panel">
+            <div className="panel-heading"><div><p className="eyebrow">Supplier credit</p><h3>Vendors & payables</h3></div><button className="icon-button" onClick={() => setModal("vendor")} aria-label="Add vendor"><Plus size={20} /></button></div>
+            <div className="vendor-list">
+              {vendors.length === 0 && <div className="empty-state compact">No vendors yet. Add your first supplier.</div>}
+              {vendors.map((vendor) => {
+                const outstanding = vendorOutstanding(vendor.id);
+                return <div className="vendor-row" key={vendor.id}><span className="vendor-avatar">{vendor.name.slice(0, 1).toUpperCase()}</span><div><strong>{vendor.name}</strong><span>{vendor.phone || "No phone"}</span></div><div className="vendor-balance"><b className={outstanding > 0 ? "negative" : ""}>{money(outstanding)}</b><span>{outstanding > 0 ? "to pay" : "settled"}</span></div>{outstanding > 0 && <button onClick={() => { setSelectedVendorId(vendor.id); setModal("vendor_payment"); }}>Pay</button>}</div>;
+              })}
+            </div>
+          </div>
         </section>
 
         <section className="panel activity-panel">
@@ -197,7 +229,10 @@ export default function Dashboard() {
             {filtered.map((item) => {
               const actor = partnerList.find(p => p.id === item.enteredBy);
               const account = accounts.find(a => a.id === (item.destinationAccountId || item.sourceAccountId));
-              return <div className="transaction-row" key={item.id}><span className={`transaction-icon ${item.type}`}>{iconFor(item.type)}</span><div className="transaction-copy"><strong>{item.note || transactionLabel[item.type]}</strong><span>{transactionLabel[item.type]} · {account?.name || actor?.name || "Personal"}{item.reference ? ` · ${item.reference}` : ""}</span></div><div className="transaction-amount"><b className={item.type === "expense" ? "negative" : item.type === "transfer" ? "" : "positive"}>{item.type === "expense" ? "−" : item.type === "transfer" ? "" : "+"}{money(item.amount)}</b><span>{new Date(`${item.date}T00:00:00`).toLocaleDateString("en-NP", { month: "short", day: "numeric" })}</span></div></div>;
+              const vendor = vendors.find(v => v.id === item.vendorId);
+              const context = vendor?.name || account?.name || actor?.name || "Personal";
+              const isOutflow = item.type === "expense" || item.type === "vendor_payment";
+              return <div className="transaction-row" key={item.id}><span className={`transaction-icon ${item.type}`}>{iconFor(item.type)}</span><div className="transaction-copy"><strong>{item.note || transactionLabel[item.type]}</strong><span>{transactionLabel[item.type]} · {context}{item.creditPurchase ? " · Credit" : ""}{item.reference ? ` · ${item.reference}` : ""}</span></div><div className="transaction-amount"><b className={isOutflow ? "negative" : item.type === "transfer" ? "" : "positive"}>{isOutflow ? "−" : item.type === "transfer" ? "" : "+"}{money(item.amount)}</b><span>{new Date(`${item.date}T00:00:00`).toLocaleDateString("en-NP", { month: "short", day: "numeric" })}</span></div></div>;
             })}
           </div>
         </section>
@@ -206,8 +241,9 @@ export default function Dashboard() {
       <nav className="mobile-nav"><button className="active"><LayoutDashboard /><span>Home</span></button><button><ReceiptText /><span>Ledger</span></button><button className="mobile-add" onClick={() => setModal("collection")}><Plus /></button><button><WalletCards /><span>Accounts</span></button><button onClick={() => setModal("partners")}><UserRound /><span>Profile</span></button></nav>
 
       {notice && <button className="toast" onClick={() => setNotice("")}>{notice}<X size={15} /></button>}
-      {modal && modal !== "account" && modal !== "partners" && <TransactionModal type={modal} accounts={accounts} partnerList={partnerList} activePartner={activePartner} onClose={() => setModal(null)} onSave={addTransaction} />}
+      {modal && modal !== "account" && modal !== "partners" && modal !== "vendor" && <TransactionModal type={modal} accounts={accounts} partnerList={partnerList} vendors={vendors} initialVendorId={selectedVendorId} activePartner={activePartner} onClose={() => { setModal(null); setSelectedVendorId(""); }} onSave={addTransaction} />}
       {modal === "account" && <AccountModal onClose={() => setModal(null)} onSave={addAccount} />}
+      {modal === "vendor" && <VendorModal onClose={() => setModal(null)} onSave={addVendor} />}
       {modal === "partners" && <PartnerModal user={authUser} partners={partnerList} onRefresh={refreshUsers} onLogout={logout} onClose={() => setModal(null)} />}
     </main>
   );
@@ -222,7 +258,7 @@ function AccountRow({ account, balance }: { account: MoneyAccount; balance: numb
   return <div className="account-row"><span className={`account-icon ${account.type}`}>{icons[account.type]}</span><div><strong>{account.name}</strong><span>{account.type === "counter" ? "Cash counter" : account.type === "partner" ? "Partner-held cash" : account.type === "bank" ? "Bank account" : "Online wallet"}</span></div><b>{money(balance)}</b></div>;
 }
 
-function TransactionModal({ type, accounts, partnerList, activePartner, onClose, onSave }: { type: TransactionType; accounts: MoneyAccount[]; partnerList: Partner[]; activePartner: string; onClose: () => void; onSave: (transaction: LedgerTransaction) => void | Promise<void> }) {
+function TransactionModal({ type, accounts, partnerList, vendors, initialVendorId, activePartner, onClose, onSave }: { type: TransactionType; accounts: MoneyAccount[]; partnerList: Partner[]; vendors: Vendor[]; initialVendorId?: string; activePartner: string; onClose: () => void; onSave: (transaction: LedgerTransaction) => void | Promise<void> }) {
   const [amount, setAmount] = useState("");
   const [date, setDate] = useState(today());
   const [note, setNote] = useState("");
@@ -231,6 +267,8 @@ function TransactionModal({ type, accounts, partnerList, activePartner, onClose,
   const [targetId, setTargetId] = useState(accounts[1]?.id || "");
   const [partnerId, setPartnerId] = useState(activePartner);
   const [expenseMode, setExpenseMode] = useState<"personal" | "counter">("personal");
+  const [expenseFunding, setExpenseFunding] = useState<"personal" | "counter" | "credit">("personal");
+  const [vendorId, setVendorId] = useState(initialVendorId || "");
   const [paymentMode, setPaymentMode] = useState<"cash" | "online">("cash");
   const [billUrl, setBillUrl] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -253,27 +291,43 @@ function TransactionModal({ type, accounts, partnerList, activePartner, onClose,
     if (!value || value <= 0) return;
     const transaction: LedgerTransaction = { id: uid(), type, amount: value, date, enteredBy: activePartner, note, reference, billUrl, createdAt: new Date().toISOString() };
     if (type === "collection") { transaction.destinationAccountId = accountId; transaction.paymentMode = paymentMode; }
-    if (type === "expense") { transaction.expenseMode = expenseMode; transaction.ownerPartnerId = partnerId; if (expenseMode === "counter") transaction.sourceAccountId = accountId; }
+    if (type === "expense") {
+      transaction.vendorId = vendorId || undefined;
+      transaction.creditPurchase = expenseFunding === "credit";
+      if (expenseFunding !== "credit") {
+        transaction.expenseMode = expenseMode;
+        transaction.ownerPartnerId = partnerId;
+        if (expenseFunding === "counter") transaction.sourceAccountId = accountId;
+      }
+    }
     if (type === "capital") { transaction.ownerPartnerId = partnerId; transaction.destinationAccountId = accountId; }
     if (type === "transfer") { transaction.sourceAccountId = accountId; transaction.destinationAccountId = targetId; }
+    if (type === "vendor_payment") { transaction.vendorId = vendorId; transaction.sourceAccountId = accountId; }
     onSave(transaction);
   }
 
-  const title = { collection: "Add collection", expense: "Add expense", capital: "Add partner capital", transfer: "Move money" }[type];
+  const title = { collection: "Add collection", expense: "Add expense", capital: "Add partner capital", transfer: "Move money", vendor_payment: "Pay vendor credit" }[type];
   return <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}><form className="modal-card" onSubmit={submit}><div className="modal-head"><div><p className="eyebrow">New ledger entry</p><h3>{title}</h3></div><button type="button" className="icon-button" onClick={onClose}><X /></button></div>
     <div className="amount-field"><span>Rs.</span><input autoFocus inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0" /></div>
     <div className="form-grid"><label>Date<input type="date" value={date} onChange={(e) => setDate(e.target.value)} required /></label>
       {type === "collection" && <label>Payment mode<select value={paymentMode} onChange={(e) => setPaymentMode(e.target.value as "cash" | "online")}><option value="cash">Cash</option><option value="online">Online / QR</option></select></label>}
-      {(type === "expense") && <label className="span-2">Paid from<div className="segmented"><button type="button" className={expenseMode === "personal" ? "selected" : ""} onClick={() => setExpenseMode("personal")}>Partner personally</button><button type="button" className={expenseMode === "counter" ? "selected" : ""} onClick={() => setExpenseMode("counter")}>Business account</button></div></label>}
-      {(type === "expense" || type === "capital") && <label>Partner<select value={partnerId} onChange={(e) => setPartnerId(e.target.value)}>{partnerList.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
-      {(type === "collection" || type === "capital" || type === "transfer" || (type === "expense" && expenseMode === "counter")) && <label>{type === "transfer" || type === "expense" ? "From account" : "Money goes to"}<select value={accountId} onChange={(e) => setAccountId(e.target.value)}>{accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>}
+      {type === "expense" && <label className="span-2">How was it paid?<div className="segmented three"><button type="button" className={expenseFunding === "personal" ? "selected" : ""} onClick={() => { setExpenseFunding("personal"); setExpenseMode("personal"); }}>Partner</button><button type="button" className={expenseFunding === "counter" ? "selected" : ""} onClick={() => { setExpenseFunding("counter"); setExpenseMode("counter"); }}>Account / wallet</button><button type="button" className={expenseFunding === "credit" ? "selected" : ""} onClick={() => setExpenseFunding("credit")}>Vendor credit</button></div></label>}
+      {type === "expense" && <label>Vendor (optional)<select value={vendorId} onChange={(e) => setVendorId(e.target.value)} required={expenseFunding === "credit"}><option value="">No vendor</option>{vendors.map(vendor => <option key={vendor.id} value={vendor.id}>{vendor.name}</option>)}</select></label>}
+      {type === "vendor_payment" && <label>Vendor<select value={vendorId} onChange={(e) => setVendorId(e.target.value)} required><option value="">Select vendor</option>{vendors.map(vendor => <option key={vendor.id} value={vendor.id}>{vendor.name}</option>)}</select></label>}
+      {((type === "expense" && expenseFunding !== "credit") || type === "capital") && <label>Partner<select value={partnerId} onChange={(e) => setPartnerId(e.target.value)}>{partnerList.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
+      {(type === "collection" || type === "capital" || type === "transfer" || type === "vendor_payment" || (type === "expense" && expenseFunding === "counter")) && <label>{type === "transfer" || type === "expense" || type === "vendor_payment" ? "From account / wallet" : "Money goes to"}<select value={accountId} onChange={(e) => setAccountId(e.target.value)} required>{accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>}
       {type === "transfer" && <label>To account<select value={targetId} onChange={(e) => setTargetId(e.target.value)}>{accounts.filter(a => a.id !== accountId).map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>}
       <label className="span-2">Description<input value={note} onChange={(e) => setNote(e.target.value)} placeholder={type === "collection" ? "e.g. Sunday counter collection" : "What was this for?"} /></label>
       <label className="span-2">Reference (optional)<input value={reference} onChange={(e) => setReference(e.target.value)} placeholder="Receipt, settlement or other reference" /></label>
-      {(type === "expense" || type === "collection") && <label className="bill-upload span-2"><Camera /> <span>{uploading ? "Uploading…" : billUrl ? "Photo attached" : "Add bill or reference photo"}</span><input type="file" accept="image/*" capture="environment" onChange={(e) => uploadBill(e.target.files?.[0])} /></label>}
+      {(type === "expense" || type === "collection" || type === "vendor_payment") && <label className="bill-upload span-2"><Camera /> <span>{uploading ? "Uploading…" : billUrl ? "Photo attached" : "Add bill or reference photo"}</span><input type="file" accept="image/*" capture="environment" onChange={(e) => uploadBill(e.target.files?.[0])} /></label>}
     </div>
     <div className="modal-actions">{type !== "capital" && type !== "transfer" && <button type="button" className="text-button" onClick={() => onClose()}>Cancel</button>}<button className="primary save-button" type="submit">Save {transactionLabel[type].toLowerCase()}</button></div>
   </form></div>;
+}
+
+function VendorModal({ onClose, onSave }: { onClose: () => void; onSave: (vendor: Pick<Vendor, "name" | "phone" | "note">) => void | Promise<void> }) {
+  const [name, setName] = useState(""); const [phone, setPhone] = useState(""); const [note, setNote] = useState("");
+  return <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}><form className="modal-card small" onSubmit={(event) => { event.preventDefault(); if (name.trim()) onSave({ name: name.trim(), phone: phone.trim(), note: note.trim() }); }}><div className="modal-head"><div><p className="eyebrow">Supplier directory</p><h3>Add vendor</h3></div><button type="button" className="icon-button" onClick={onClose}><X /></button></div><div className="form-grid"><label className="span-2">Vendor name<input autoFocus value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Dairy supplier" required /></label><label>Phone (optional)<input value={phone} onChange={(event) => setPhone(event.target.value)} /></label><label>Note (optional)<input value={note} onChange={(event) => setNote(event.target.value)} placeholder="Contact or supply details" /></label></div><div className="modal-actions"><button type="button" className="text-button" onClick={onClose}>Cancel</button><button className="primary save-button">Add vendor</button></div></form></div>;
 }
 
 function AccountModal({ onClose, onSave }: { onClose: () => void; onSave: (account: MoneyAccount) => void | Promise<void> }) {

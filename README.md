@@ -1,6 +1,13 @@
 # The Waffle Point — Money Desk
 
-A mobile-first business ledger for three partners. It tracks daily collections, personal and counter expenses, partner capital, transfers, cash held by each person, bank/digital-wallet balances, and bill photos.
+A mobile-first business ledger for three partners. It tracks daily collections, personal and counter expenses, partner capital, transfers, cash held by each person, bank/digital-wallet balances, vendor credit, and bill photos.
+
+## Vendor credit
+
+- Add suppliers with optional phone and notes.
+- Attach a vendor to any expense, or mark the expense as a credit purchase.
+- See the exact outstanding payable for each vendor.
+- Settle credit later from any cash counter, partner wallet, bank, or digital account. Settlement reduces the payable and the selected account without counting the expense twice.
 
 ## Run locally
 

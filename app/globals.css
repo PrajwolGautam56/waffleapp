@@ -76,6 +76,17 @@ h2, h3 { font-family: "Fraunces", serif; }
 .icon-button:hover { background: var(--paper); }
 .icon-button svg { width: 19px; }
 .account-list, .partner-list { padding: 6px 22px 12px; }
+.vendor-panel { grid-column: 1 / -1; }
+.vendor-list { padding: 6px 22px 12px; }
+.vendor-row { min-height: 69px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 13px; border-bottom: 1px solid #eef0ec; }
+.vendor-row:last-child { border-bottom: 0; }
+.vendor-avatar { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; background: var(--terracotta-soft); color: var(--terracotta); font-weight: 800; }
+.vendor-row > div:not(.vendor-balance) { min-width: 0; display: grid; gap: 2px; }
+.vendor-row strong { font-size: .88rem; }.vendor-row span { color: var(--muted); font-size: .73rem; }
+.vendor-balance { display: grid; text-align: right; gap: 2px; }.vendor-balance b { font-size: .9rem; }.vendor-balance span { font-size: .7rem; }
+.vendor-row > button { border: 1px solid var(--line); background: #fafbf9; color: var(--green-dark); min-height: 34px; padding: 0 12px; border-radius: 9px; font-weight: 700; font-size: .76rem; }
+.vendor-row > button:hover { background: var(--green-soft); }
+.empty-state.compact { padding: 28px 10px; }
 .account-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; padding: 0 22px 18px; }
 .account-actions button { min-height: 39px; border: 1px solid var(--line); border-radius: 10px; background: #fafbf9; color: var(--green-dark); display: flex; align-items: center; justify-content: center; gap: 7px; font-weight: 700; font-size: .78rem; }
 .account-actions button:hover { background: var(--green-soft); }
@@ -99,6 +110,7 @@ h2, h3 { font-family: "Fraunces", serif; }
 .transaction-row:last-child { border: 0; }
 .transaction-icon { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; }
 .transaction-icon.collection, .transaction-icon.capital { color: var(--green); background: var(--green-soft); }.transaction-icon.expense { color: var(--terracotta); background: var(--terracotta-soft); }.transaction-icon.transfer { color: var(--blue); background: var(--blue-soft); }
+.transaction-icon.vendor_payment { color: #765b82; background: #f0eaf3; }
 .transaction-copy { min-width: 0; display: grid; gap: 3px; }
 .transaction-copy strong { font-size: .89rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }.transaction-copy span { color: var(--muted); font-size: .74rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .transaction-amount { display: grid; text-align: right; gap: 3px; }.transaction-amount b { font-size: .9rem; }.transaction-amount span { color: var(--muted); font-size: .72rem; }.positive { color: var(--green); }.negative { color: var(--terracotta); }
@@ -118,6 +130,7 @@ h2, h3 { font-family: "Fraunces", serif; }
 .form-grid input:focus, .form-grid select:focus { border-color: var(--green); box-shadow: 0 0 0 3px var(--green-soft); }
 .span-2 { grid-column: span 2; }
 .segmented { display: grid; grid-template-columns: 1fr 1fr; padding: 4px; background: var(--paper); border-radius: 11px; }
+.segmented.three { grid-template-columns: repeat(3, 1fr); }
 .segmented button { min-height: 37px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-weight: 600; font-size: .8rem; }.segmented button.selected { background: #fff; color: var(--green-dark); box-shadow: 0 2px 8px rgba(0,0,0,.06); }
 .bill-upload { height: 56px; display: flex !important; grid-auto-flow: column; align-items: center; justify-content: center; border: 1px dashed #bec7bc; border-radius: 12px; color: var(--green); cursor: pointer; background: #fafbf9; }.bill-upload input { display: none; }.bill-upload svg { width: 20px; }.bill-upload span { font-size: .82rem; }
 .modal-actions { padding: 17px 26px 24px; display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid var(--line); }
@@ -155,7 +168,8 @@ h2, h3 { font-family: "Fraunces", serif; }
   .hero-row { padding: 20px 0 22px; display: grid; gap: 22px; }.hero-row h2 { font-size: 2.55rem; }
   .quick-actions { display: grid; grid-template-columns: 1fr 1fr; }.primary, .secondary { padding-inline: 12px; }
   .metrics-grid { display: flex; gap: 12px; overflow-x: auto; margin-right: -16px; padding-right: 16px; scrollbar-width: none; }.metric-card { min-width: 265px; }
-  .content-grid { margin-top: 14px; }.panel-heading { padding-inline: 17px; }.account-list, .partner-list, .transaction-list { padding-inline: 17px; }.account-actions { padding-inline: 17px; }
+  .content-grid { margin-top: 14px; }.panel-heading { padding-inline: 17px; }.account-list, .partner-list, .vendor-list, .transaction-list { padding-inline: 17px; }.account-actions { padding-inline: 17px; }
+  .vendor-row { grid-template-columns: auto minmax(0, 1fr) auto; }.vendor-row > button { grid-column: 2 / -1; width: 100%; margin: -3px 0 10px; }.vendor-balance { min-width: 80px; }
   .partner-row b { max-width: 90px; text-align: right; }
   .activity-heading { align-items: flex-start; }.filters { width: 100%; }.search-box { min-width: 0; flex: 1; }.filters select { width: 120px; }
   .transaction-copy span { max-width: 48vw; }.activity-panel { margin-top: 14px; }

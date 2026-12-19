@@ -15,6 +15,7 @@ await db.collection("users").createIndex({ email: 1 }, { unique: true });
 await db.collection("password_resets").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 await db.collection("transactions").createIndex({ date: -1, createdAt: -1 });
 await db.collection("accounts").createIndex({ id: 1 }, { unique: true });
+await db.collection("vendors").createIndex({ id: 1 }, { unique: true });
 
 await db.collection("users").updateOne(
   { email },

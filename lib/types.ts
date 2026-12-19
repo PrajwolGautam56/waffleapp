@@ -15,7 +15,15 @@ export type MoneyAccount = {
   openingBalance: number;
 };
 
-export type TransactionType = "collection" | "expense" | "capital" | "transfer";
+export type Vendor = {
+  id: string;
+  name: string;
+  phone?: string;
+  note?: string;
+  createdAt: string;
+};
+
+export type TransactionType = "collection" | "expense" | "capital" | "transfer" | "vendor_payment";
 
 export type LedgerTransaction = {
   id: string;
@@ -28,6 +36,8 @@ export type LedgerTransaction = {
   destinationAccountId?: string;
   expenseMode?: "personal" | "counter";
   paymentMode?: "cash" | "online";
+  vendorId?: string;
+  creditPurchase?: boolean;
   note?: string;
   reference?: string;
   billUrl?: string;
